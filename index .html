@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Do‘kon daftari</title>
+<meta name="claude:search" content="Do‘kon uchun qarz daftari va kirim-chiqim hisobi. Qarz va qaytarilgan pul yoziladi, kunlik kirim va chiqim ko‘rinadi. Telefonga mos oddiy sinov namunasi.">
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#14233b;--mute:#5a6880;--line:#c9d4e5;--blue:#1d4fbf;--on:#fff;--red:#b3261e;--green:#17694a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1624;--card:#19233a;--ink:#e8edf7;--mute:#9daac2;--line:#324261;--blue:#8db0ff;--on:#0f1624;--red:#ff9a90;--green:#7fd6ad}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1624;--card:#19233a;--ink:#e8edf7;--mute:#9daac2;--line:#324261;--blue:#8db0ff;--on:#0f1624;--red:#ff9a90;--green:#7fd6ad}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:24px;margin:4px 0 12px}
+h2{font-size:17px;margin:20px 0 8px}
+.tabs,.row{display:flex;gap:8px}
+button,input{font:inherit;border-radius:8px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);min-width:0}
+input{width:100%;margin-bottom:8px}
+button{cursor:pointer;flex:1;font-weight:600}
+button.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.sum{background:var(--card);border-left:4px solid var(--red);padding:10px 14px;margin:12px 0}
+.sum b{display:block;font-size:26px}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+small{color:var(--mute);display:block}
+.r{color:var(--red)}.g{color:var(--green)}
+#msg{color:var(--red);min-height:22px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Do‘kon daftari</h1>
+<div id="gate"><p>Yozuvlaringiz saqlanib qolishi uchun Google akkaunt bilan kiring.</p><div class="row"><button id="in" class="on">Google bilan kirish</button></div><p id="err" role="alert"></p></div>
+<div id="app" hidden>
+<div class="tabs"><button id="t0">Qarz</button><button id="t1">Kirim-chiqim</button></div>
+<div class="sum" id="sum"></div>
+<input id="name" autocomplete="off">
+<input id="amt" inputmode="numeric" placeholder="Summa (so‘m)">
+<div class="row"><button id="a"></button><button id="b"></button></div>
+<p id="msg" role="status"></p>
+<h2 id="h"></h2><ul id="list"></ul>
+<h2>Oxirgi yozuvlar</h2><ul id="log"></ul>
+<p><button id="undo">Oxirgi yozuvni o‘chirish</button></p>
+<p><button id="out">Akkauntdan chiqish</button></p>
+</div>
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{initializeFirestore,persistentLocalCache,collection,doc,addDoc,deleteDoc,onSnapshot,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyA0tyKjqbgbxHqKJ2iHJjI0WjzxQOi4heQ",authDomain:"dokon-daftari-48d89.firebaseapp.com",projectId:"dokon-daftari-48d89",storageBucket:"dokon-daftari-48d89.firebasestorage.app",messagingSenderId:"769388973370",appId:"1:769388973370:web:2f213778b4ea162e559403"});
+const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
+let col,stop;
+const $=id=>document.getElementById(id);
+let data=[],tab=0;
+const som=n=>n.toLocaleString('ru-RU')+' so‘m';
+const day=t=>new Date(t).toLocaleDateString('ru-RU');
+const fail=e=>{$('msg').textContent='Saqlab bo‘lmadi: '+e.code};
+function li(ul,title,sub,val,cls){const el=document.createElement('li'),l=document.createElement('span'),s=document.createElement('small'),r=document.createElement('b');l.textContent=title;s.textContent=sub;l.append(s);r.textContent=val;r.className=cls;el.append(l,r);ul.append(el)}
+function debts(){const m={};data.forEach(x=>{if(x.type==='qarz'||x.type==='qaytdi'){const k=x.name.toLowerCase();m[k]=m[k]||{name:x.name,v:0};m[k].v+=x.type==='qarz'?x.amt:-x.amt}});return m}
+const labels={qarz:'Qarzga berildi',qaytdi:'Qarz qaytdi',kirim:'Kirim',chiqim:'Chiqim'};
+function render(){
+$('t0').className=tab?'':'on';$('t1').className=tab?'on':'';
+$('name').placeholder=tab?'Izoh (masalan: savdo, ijara)':'Qarzdor ismi';
+$('a').textContent=tab?'Kirim yozish':'Qarz yozish';
+$('b').textContent=tab?'Chiqim yozish':'Qaytardi';
+$('list').textContent='';$('log').textContent='';
+const owed=Object.values(debts()).filter(d=>d.v>0).sort((a,b)=>b.v-a.v);
+const today=data.filter(x=>day(x.t)===day(Date.now()));
+const total=k=>today.filter(x=>x.type===k).reduce((s,x)=>s+x.amt,0);
+if(tab){const i=total('kirim')+total('qaytdi'),o=total('chiqim');
+$('sum').innerHTML='Bugun qolgan pul<b>'+som(i-o)+'</b><small>Kirim: '+som(i)+' (qaytgan qarz bilan). Chiqim: '+som(o)+'</small>';
+$('h').textContent=''}
+else{$('sum').innerHTML='Umumiy qarz<b>'+som(owed.reduce((s,d)=>s+d.v,0))+'</b>';
+$('h').textContent='Qarzdorlar';
+owed.forEach(d=>li($('list'),d.name,'Ustiga bosib tanlang',som(d.v),'r'));
+[...$('list').children].forEach((el,i)=>el.onclick=()=>{$('name').value=owed[i].name;$('amt').focus()});
+if(!owed.length)li($('list'),'Hozircha qarzdor yo‘q','Ism va summa yozib, “Qarz yozish”ni bosing','','')}
+data.slice(-8).reverse().forEach(x=>li($('log'),x.name||labels[x.type],labels[x.type]+', '+day(x.t),som(x.amt),x.type==='qarz'||x.type==='chiqim'?'r':'g'));
+}
+function add(type){
+const name=$('name').value.trim(),amt=Number($('amt').value.replace(/[\s.,]/g,''));
+$('msg').textContent='';
+if(!Number.isInteger(amt)||amt<=0){$('msg').textContent='Avval summani raqam bilan yozing.';return}
+if(!tab&&!name){$('msg').textContent='Qarzdorning ismini yozing.';return}
+if(type==='qaytdi'){const d=debts()[name.toLowerCase()];if(!d||amt>d.v){$('msg').textContent=d&&d.v>0?'Qarzi faqat '+som(d.v)+'.':'Bu ismda qarz yo‘q.';return}}
+addDoc(col,{type,name,amt,t:Date.now()}).catch(fail);$('name').value='';$('amt').value='';render()}
+$('a').onclick=()=>add(tab?'kirim':'qarz');
+$('b').onclick=()=>add(tab?'chiqim':'qaytdi');
+$('t0').onclick=()=>{tab=0;$('msg').textContent='';render()};
+$('t1').onclick=()=>{tab=1;$('msg').textContent='';render()};
+let armed=false;
+$('undo').onclick=()=>{if(!data.length)return;if(!armed){armed=true;$('undo').textContent='Aniqmi? Yana bir marta bosing';setTimeout(()=>{armed=false;$('undo').textContent='Oxirgi yozuvni o‘chirish'},3000);return}deleteDoc(doc(col,data[data.length-1].id)).catch(fail);armed=false;$('undo').textContent='Oxirgi yozuvni o‘chirish';};
+$('in').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('err').textContent='Kirib bo‘lmadi: '+e.code});
+$('out').onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{if(stop)stop();data=[];$('gate').hidden=!!u;$('app').hidden=!u;if(!u)return;col=collection(db,'users',u.uid,'entries');render();stop=onSnapshot(query(col,orderBy('t')),q=>{data=q.docs.map(d=>({id:d.id,...d.data()}));render()},fail)});
+</script>
+</body>
+</html>
