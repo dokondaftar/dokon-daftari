@@ -21,6 +21,7 @@ input,select{width:100%;margin-bottom:8px}
 button{cursor:pointer;flex:1;font-weight:600}
 button.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
 .sum{background:var(--card);border-left:4px solid var(--red);padding:10px 14px;margin:12px 0}
+#today{border-left-color:var(--green)}
 .sum b{display:block;font-size:26px}
 ul{list-style:none;padding:0;margin:0}
 li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
@@ -35,6 +36,7 @@ small{color:var(--mute);display:block}
 <div id="gate"><p>Yozuvlaringiz saqlanib qolishi uchun Google akkaunt bilan kiring.</p><div class="row"><button id="in" class="on">Google bilan kirish</button></div><p id="err" role="alert"></p></div>
 <div id="app" hidden>
 <select id="shop" aria-label="Do‘kon"></select>
+<div class="sum" id="today"></div>
 <div class="tabs"><button id="t0">Qarz</button><button id="t1">Kirim-chiqim</button></div>
 <div class="sum" id="sum"></div>
 <input id="name" autocomplete="off">
@@ -80,9 +82,12 @@ $('list').textContent='';$('log').textContent='';
 const owed=Object.values(debts()).filter(d=>d.v>0).sort((a,b)=>b.v-a.v);
 const today=data.filter(x=>day(x.t)===day(Date.now()));
 const total=k=>today.filter(x=>x.type===k).reduce((s,x)=>s+x.amt,0);
-if(tab){const i=total('kirim')+total('qaytdi'),o=total('chiqim');
-$('sum').innerHTML='Bugun qolgan pul<b>'+som(i-o)+'</b><small>Kirim: '+som(i)+' (qaytgan qarz bilan). Chiqim: '+som(o)+'</small>';
-$('h').textContent=''}
+const inc=total('kirim')+total('qaytdi'),exp=total('chiqim');
+$('today').innerHTML='Bugungi daromad<b>'+som(inc-exp)+'</b><small>Kirim: '+som(inc)+' (qaytgan qarz bilan). Chiqim: '+som(exp)+'</small>';
+$('sum').hidden=!!tab;
+if(tab){$('h').textContent='Kunlar bo‘yicha';
+const days=new Map();data.forEach(x=>{if(x.type==='qarz')return;const k=day(x.t),v=days.get(k)||{i:0,o:0};if(x.type==='chiqim')v.o+=x.amt;else v.i+=x.amt;days.set(k,v)});
+[...days].slice(-7).reverse().forEach(([k,v])=>li($('list'),k,'Kirim: '+som(v.i)+'. Chiqim: '+som(v.o),som(v.i-v.o),v.i<v.o?'r':'g'))}
 else{$('sum').innerHTML='Umumiy qarz<b>'+som(owed.reduce((s,d)=>s+d.v,0))+'</b>';
 $('h').textContent='Qarzdorlar';
 owed.forEach(d=>li($('list'),d.name,'Ustiga bosib tanlang',som(d.v),'r'));
