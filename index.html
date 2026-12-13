@@ -16,8 +16,8 @@ main{max-width:520px;margin:auto;padding:16px}
 h1{font-size:24px;margin:4px 0 12px}
 h2{font-size:17px;margin:20px 0 8px}
 .tabs,.row{display:flex;gap:8px}
-button,input{font:inherit;border-radius:8px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);min-width:0}
-input{width:100%;margin-bottom:8px}
+button,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);padding:11px;background:var(--card);color:var(--ink);min-width:0}
+input,select{width:100%;margin-bottom:8px}
 button{cursor:pointer;flex:1;font-weight:600}
 button.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
 .sum{background:var(--card);border-left:4px solid var(--red);padding:10px 14px;margin:12px 0}
@@ -34,6 +34,7 @@ small{color:var(--mute);display:block}
 <h1>Do‘kon daftari</h1>
 <div id="gate"><p>Yozuvlaringiz saqlanib qolishi uchun Google akkaunt bilan kiring.</p><div class="row"><button id="in" class="on">Google bilan kirish</button></div><p id="err" role="alert"></p></div>
 <div id="app" hidden>
+<select id="shop" aria-label="Do‘kon"></select>
 <div class="tabs"><button id="t0">Qarz</button><button id="t1">Kirim-chiqim</button></div>
 <div class="sum" id="sum"></div>
 <input id="name" autocomplete="off">
@@ -43,18 +44,23 @@ small{color:var(--mute);display:block}
 <h2 id="h"></h2><ul id="list"></ul>
 <h2>Oxirgi yozuvlar</h2><ul id="log"></ul>
 <p><button id="undo">Oxirgi yozuvni o‘chirish</button></p>
+<h2>Yangi do‘kon qo‘shish</h2>
+<input id="sname" placeholder="Do‘kon nomi" maxlength="40" autocomplete="off">
+<div class="row"><button id="sadd">Do‘kon qo‘shish</button></div>
 <p><button id="out">Akkauntdan chiqish</button></p>
 </div>
 </main>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,collection,doc,addDoc,deleteDoc,onSnapshot,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{initializeFirestore,persistentLocalCache,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyA0tyKjqbgbxHqKJ2iHJjI0WjzxQOi4heQ",authDomain:"dokon-daftari-48d89.firebaseapp.com",projectId:"dokon-daftari-48d89",storageBucket:"dokon-daftari-48d89.firebasestorage.app",messagingSenderId:"769388973370",appId:"1:769388973370:web:2f213778b4ea162e559403"});
 const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 let col,stop;
 const $=id=>document.getElementById(id);
-let data=[],tab=0;
+let data=[],all=[],cur='',tab=0;
+try{cur=localStorage.getItem('shop')||''}catch(e){}
+function pick(id){cur=id;try{localStorage.setItem('shop',id)}catch(e){}$('msg').textContent='';$('name').value='';$('amt').value='';render()}
 const som=n=>n.toLocaleString('ru-RU')+' so‘m';
 const day=t=>new Date(t).toLocaleDateString('ru-RU');
 const fail=e=>{$('msg').textContent='Saqlab bo‘lmadi: '+e.code};
@@ -62,6 +68,10 @@ function li(ul,title,sub,val,cls){const el=document.createElement('li'),l=docume
 function debts(){const m={};data.forEach(x=>{if(x.type==='qarz'||x.type==='qaytdi'){const k=x.name.toLowerCase();m[k]=m[k]||{name:x.name,v:0};m[k].v+=x.type==='qarz'?x.amt:-x.amt}});return m}
 const labels={qarz:'Qarzga berildi',qaytdi:'Qarz qaytdi',kirim:'Kirim',chiqim:'Chiqim'};
 function render(){
+const shops=all.filter(x=>x.type==='shop'),sel=$('shop');
+const id=shops.some(x=>x.id===cur)?cur:'';
+sel.textContent='';[{id:'',name:'Asosiy do‘kon'},...shops].forEach(x=>sel.add(new Option(x.name,x.id)));sel.value=id;
+data=all.filter(x=>x.type!=='shop'&&(x.shop||'')===id);
 $('t0').className=tab?'':'on';$('t1').className=tab?'on':'';
 $('name').placeholder=tab?'Izoh (masalan: savdo, ijara)':'Qarzdor ismi';
 $('a').textContent=tab?'Kirim yozish':'Qarz yozish';
@@ -86,16 +96,18 @@ $('msg').textContent='';
 if(!Number.isInteger(amt)||amt<=0){$('msg').textContent='Avval summani raqam bilan yozing.';return}
 if(!tab&&!name){$('msg').textContent='Qarzdorning ismini yozing.';return}
 if(type==='qaytdi'){const d=debts()[name.toLowerCase()];if(!d||amt>d.v){$('msg').textContent=d&&d.v>0?'Qarzi faqat '+som(d.v)+'.':'Bu ismda qarz yo‘q.';return}}
-addDoc(col,{type,name,amt,t:Date.now()}).catch(fail);$('name').value='';$('amt').value='';render()}
+addDoc(col,{type,name,amt,shop:$('shop').value,t:Date.now()}).catch(fail);$('name').value='';$('amt').value='';render()}
 $('a').onclick=()=>add(tab?'kirim':'qarz');
 $('b').onclick=()=>add(tab?'chiqim':'qaytdi');
 $('t0').onclick=()=>{tab=0;$('msg').textContent='';render()};
 $('t1').onclick=()=>{tab=1;$('msg').textContent='';render()};
 let armed=false;
 $('undo').onclick=()=>{if(!data.length)return;if(!armed){armed=true;$('undo').textContent='Aniqmi? Yana bir marta bosing';setTimeout(()=>{armed=false;$('undo').textContent='Oxirgi yozuvni o‘chirish'},3000);return}deleteDoc(doc(col,data[data.length-1].id)).catch(fail);armed=false;$('undo').textContent='Oxirgi yozuvni o‘chirish';};
+$('shop').onchange=()=>pick($('shop').value);
+$('sadd').onclick=()=>{const name=$('sname').value.trim();if(!name){$('sname').focus();return}const r=doc(col);setDoc(r,{type:'shop',name,t:Date.now()}).catch(fail);$('sname').value='';pick(r.id);scrollTo(0,0)};
 $('in').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('err').textContent='Kirib bo‘lmadi: '+e.code});
 $('out').onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{if(stop)stop();data=[];$('gate').hidden=!!u;$('app').hidden=!u;if(!u)return;col=collection(db,'users',u.uid,'entries');render();stop=onSnapshot(query(col,orderBy('t')),q=>{data=q.docs.map(d=>({id:d.id,...d.data()}));render()},fail)});
+onAuthStateChanged(auth,u=>{if(stop)stop();data=[];all=[];$('gate').hidden=!!u;$('app').hidden=!u;if(!u)return;col=collection(db,'users',u.uid,'entries');render();stop=onSnapshot(query(col,orderBy('t')),q=>{all=q.docs.map(d=>({id:d.id,...d.data()}));render()},fail)});
 </script>
 </body>
 </html>
