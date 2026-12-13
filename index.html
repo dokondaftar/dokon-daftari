@@ -81,9 +81,9 @@ if(!owed.length)li($('list'),'Hozircha qarzdor yo‘q','Ism va summa yozib, “Q
 data.slice(-8).reverse().forEach(x=>li($('log'),x.name||labels[x.type],labels[x.type]+', '+day(x.t),som(x.amt),x.type==='qarz'||x.type==='chiqim'?'r':'g'));
 }
 function add(type){
-const name=$('name').value.trim(),amt=Number($('amt').value.replace(/\s/g,''));
+const name=$('name').value.trim(),amt=Number($('amt').value.replace(/[\s.,]/g,''));
 $('msg').textContent='';
-if(!Number.isInteger(amt)||amt<=0){$('msg').textContent='Summani faqat raqam bilan yozing.';return}
+if(!Number.isInteger(amt)||amt<=0){$('msg').textContent='Avval summani raqam bilan yozing.';return}
 if(!tab&&!name){$('msg').textContent='Qarzdorning ismini yozing.';return}
 if(type==='qaytdi'){const d=debts()[name.toLowerCase()];if(!d||amt>d.v){$('msg').textContent=d&&d.v>0?'Qarzi faqat '+som(d.v)+'.':'Bu ismda qarz yo‘q.';return}}
 addDoc(col,{type,name,amt,t:Date.now()}).catch(fail);$('name').value='';$('amt').value='';render()}
